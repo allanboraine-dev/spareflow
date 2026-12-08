@@ -394,7 +394,7 @@ export function SpareFlowApp() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* OVERVIEW TAB */}
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && perms.allowedTabs.includes('overview') && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -485,7 +485,7 @@ export function SpareFlowApp() {
         )}
 
         {/* INVENTORY & OEM SEARCH TAB */}
-        {activeTab === 'inventory' && (
+        {activeTab === 'inventory' && perms.allowedTabs.includes('inventory') && (
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row gap-3">
               <div className="relative flex-1">
@@ -588,7 +588,7 @@ export function SpareFlowApp() {
         )}
 
         {/* SMART TRANSFERS TAB */}
-        {activeTab === 'smart-transfers' && (
+        {activeTab === 'smart-transfers' && perms.allowedTabs.includes('smart-transfers') && (
           <div className="space-y-4">
             <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -661,7 +661,7 @@ export function SpareFlowApp() {
         )}
 
         {/* TRANSFER WORKFLOW TAB */}
-        {activeTab === 'workflow' && (
+        {activeTab === 'workflow' && perms.allowedTabs.includes('workflow') && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -753,7 +753,7 @@ export function SpareFlowApp() {
           </div>
         )}
         {/* DEAD STOCK TAB */}
-        {activeTab === 'dead-stock' && (
+        {activeTab === 'dead-stock' && perms.allowedTabs.includes('dead-stock') && (
           <DeadStockTab
             tenant={activeTenant}
             branchMap={branchMap}
@@ -766,7 +766,7 @@ export function SpareFlowApp() {
         )}
 
         {/* ERP, ALERTS & BILLING TAB */}
-        {activeTab === 'settings' && (
+        {activeTab === 'settings' && perms.allowedTabs.includes('settings') && (
           <IntegrationsBillingTab
             tenant={activeTenant}
             canManageBilling={perms.canManageBilling}
