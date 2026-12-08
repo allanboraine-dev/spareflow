@@ -1,5 +1,7 @@
 export type UserRole = 'owner' | 'branch_manager' | 'counter' | 'dispatch';
 
+export type AppTabId = 'overview' | 'inventory' | 'smart-transfers' | 'workflow' | 'dead-stock' | 'settings';
+
 export interface DemoUser {
   id: string;
   name: string;
@@ -18,6 +20,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export const ROLE_PERMISSIONS: Record<
   UserRole,
   {
+    allowedTabs: AppTabId[];
     canRequestTransfer: boolean;
     canApproveTransfer: boolean;
     canDispatchReceive: boolean;
@@ -26,6 +29,7 @@ export const ROLE_PERMISSIONS: Record<
   }
 > = {
   owner: {
+    allowedTabs: ['overview', 'inventory', 'smart-transfers', 'workflow', 'dead-stock', 'settings'],
     canRequestTransfer: true,
     canApproveTransfer: true,
     canDispatchReceive: true,
@@ -33,6 +37,7 @@ export const ROLE_PERMISSIONS: Record<
     canManageBilling: true,
   },
   branch_manager: {
+    allowedTabs: ['overview', 'inventory', 'smart-transfers', 'workflow', 'dead-stock'],
     canRequestTransfer: true,
     canApproveTransfer: true,
     canDispatchReceive: false,
@@ -40,6 +45,7 @@ export const ROLE_PERMISSIONS: Record<
     canManageBilling: false,
   },
   counter: {
+    allowedTabs: ['inventory', 'smart-transfers'],
     canRequestTransfer: true,
     canApproveTransfer: false,
     canDispatchReceive: false,
@@ -47,6 +53,7 @@ export const ROLE_PERMISSIONS: Record<
     canManageBilling: false,
   },
   dispatch: {
+    allowedTabs: ['workflow', 'inventory'],
     canRequestTransfer: false,
     canApproveTransfer: false,
     canDispatchReceive: true,

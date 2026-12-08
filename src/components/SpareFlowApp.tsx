@@ -30,12 +30,12 @@ import {
 } from '@/lib/supabaseService';
 import { formatZar, generateSmartTransferSuggestions, getStockStatus } from '@/lib/transferEngine';
 import { PartSKU, SmartTransferSuggestion, StockStatus, Tenant, TransferRecord } from '@/types/spareflow';
-import { ROLE_LABELS, ROLE_PERMISSIONS, UserRole } from '@/types/auth';
+import { AppTabId, ROLE_LABELS, ROLE_PERMISSIONS, UserRole } from '@/types/auth';
 import { CsvImportModal } from './CsvImportModal';
 import { DeadStockTab } from './DeadStockTab';
 import { IntegrationsBillingTab } from './IntegrationsBillingTab';
 
-type TabId = 'overview' | 'inventory' | 'smart-transfers' | 'workflow' | 'dead-stock' | 'settings';
+type TabId = AppTabId;
 
 const STATUS_BADGE: Record<StockStatus, { label: string; className: string }> = {
   in_stock: { label: 'In Stock', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -323,6 +323,10 @@ export function SpareFlowApp() {
                 onChange={(e) => {
                   const r = e.target.value as UserRole;
                   setUserRole(r);
+                  const allowed = ROLE_PERMISSIONS[r].allowedTabs;
+                  if (!allowed.includes(activeTab)) {
+                    setActiveTab(allowed[0]);
+                  }
                   showToast(`Switched role to ${ROLE_LABELS[r]}`);
                 }}
                 className="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer"
@@ -356,7 +360,9 @@ export function SpareFlowApp() {
             { id: 'workflow', label: `Transfer Workflow (${activeTenant.transfers.length})`, icon: Truck },
             { id: 'dead-stock', label: 'Dead Stock', icon: TrendingDown },
             { id: 'settings', label: 'ERP, Alerts & Billing', icon: Settings },
-          ].map((tab) => {
+          ]
+            .filter((tab) => perms.allowedTabs.includes(tab.id as TabId))
+            .map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -638,13 +644,15 @@ export function SpareFlowApp() {
                       <div className="text-[11px] text-slate-400">~{sug.estimatedDistanceKm} km</div>
                     </div>
 
-                    <button
-                      onClick={() => handleRequestTransfer(sug)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition"
-                    >
-                      <Send className="w-4 h-4" />
-                      Request Transfer
-                    </button>
+                    {perms.canRequestTransfer && (
+                      <button
+                        onClick={() => handleRequestTransfer(sug)}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition"
+                      >
+                        <Send className="w-4 h-4" />
+                        Request Transfer
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
