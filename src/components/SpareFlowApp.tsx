@@ -13,9 +13,12 @@ import {
   Package,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   Sparkles,
+  TrendingDown,
   Truck,
+  UserCheck,
   XCircle,
 } from 'lucide-react';
 import { INITIAL_TENANTS } from '@/data/mockTenants';
@@ -27,9 +30,12 @@ import {
 } from '@/lib/supabaseService';
 import { formatZar, generateSmartTransferSuggestions, getStockStatus } from '@/lib/transferEngine';
 import { PartSKU, SmartTransferSuggestion, StockStatus, Tenant, TransferRecord } from '@/types/spareflow';
+import { ROLE_LABELS, ROLE_PERMISSIONS, UserRole } from '@/types/auth';
 import { CsvImportModal } from './CsvImportModal';
+import { DeadStockTab } from './DeadStockTab';
+import { IntegrationsBillingTab } from './IntegrationsBillingTab';
 
-type TabId = 'overview' | 'inventory' | 'smart-transfers' | 'workflow';
+type TabId = 'overview' | 'inventory' | 'smart-transfers' | 'workflow' | 'dead-stock' | 'settings';
 
 const STATUS_BADGE: Record<StockStatus, { label: string; className: string }> = {
   in_stock: { label: 'In Stock', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -55,6 +61,8 @@ export function SpareFlowApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [dbConnected, setDbConnected] = useState(false);
   const [activeWaybill, setActiveWaybill] = useState<TransferRecord | null>(null);
+  const [userRole, setUserRole] = useState<UserRole>('owner');
+  const perms = ROLE_PERMISSIONS[userRole];
 
   useEffect(() => {
     fetchAllTenantsFromSupabase().then((remote) => {
@@ -307,13 +315,35 @@ export function SpareFlowApp() {
               </span>
             </div>
 
-            <button
-              onClick={() => setIsCsvOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-sm font-semibold text-white transition shadow-sm"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span className="hidden sm:inline">Import CSV</span>
-            </button>
+            {/* Role Switcher (RBAC) */}
+            <div className="hidden lg:flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
+              <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <select
+                value={userRole}
+                onChange={(e) => {
+                  const r = e.target.value as UserRole;
+                  setUserRole(r);
+                  showToast(`Switched role to ${ROLE_LABELS[r]}`);
+                }}
+                className="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer"
+              >
+                {Object.entries(ROLE_LABELS).map(([k, label]) => (
+                  <option key={k} value={k} className="bg-slate-900 text-white">
+                    Role: {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {perms.canImportCsv && (
+              <button
+                onClick={() => setIsCsvOpen(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-sm font-semibold text-white transition shadow-sm"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span className="hidden sm:inline">Import CSV</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -324,6 +354,8 @@ export function SpareFlowApp() {
             { id: 'inventory', label: 'Stock Visibility & OEM Search', icon: Package },
             { id: 'smart-transfers', label: `Smart Transfers (${suggestions.length})`, icon: Sparkles },
             { id: 'workflow', label: `Transfer Workflow (${activeTenant.transfers.length})`, icon: Truck },
+            { id: 'dead-stock', label: 'Dead Stock', icon: TrendingDown },
+            { id: 'settings', label: 'ERP, Alerts & Billing', icon: Settings },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -664,7 +696,7 @@ export function SpareFlowApp() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {tr.status === 'requested' && (
+                    {tr.status === 'requested' && perms.canApproveTransfer && (
                       <>
                         <button
                           onClick={() => handleAdvanceTransfer(tr.id, 'approved')}
@@ -680,7 +712,7 @@ export function SpareFlowApp() {
                         </button>
                       </>
                     )}
-                    {tr.status === 'approved' && (
+                    {tr.status === 'approved' && perms.canDispatchReceive && (
                       <button
                         onClick={() => handleAdvanceTransfer(tr.id, 'dispatched')}
                         className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
@@ -688,7 +720,7 @@ export function SpareFlowApp() {
                         Dispatch &amp; Generate Waybill
                       </button>
                     )}
-                    {tr.status === 'dispatched' && (
+                    {tr.status === 'dispatched' && perms.canDispatchReceive && (
                       <button
                         onClick={() => handleAdvanceTransfer(tr.id, 'received')}
                         className="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold"
@@ -711,6 +743,48 @@ export function SpareFlowApp() {
               )}
             </div>
           </div>
+        )}
+        {/* DEAD STOCK TAB */}
+        {activeTab === 'dead-stock' && (
+          <DeadStockTab
+            tenant={activeTenant}
+            branchMap={branchMap}
+            onRedistribute={(sku) => {
+              setSearchQuery(sku);
+              setActiveTab('smart-transfers');
+              showToast(`Showing smart transfer options for ${sku}`);
+            }}
+          />
+        )}
+
+        {/* ERP, ALERTS & BILLING TAB */}
+        {activeTab === 'settings' && (
+          <IntegrationsBillingTab
+            tenant={activeTenant}
+            canManageBilling={perms.canManageBilling}
+            onTriggerToast={showToast}
+            onCreateWorkspace={(name, shortName, industry) => {
+              const newId = `${shortName.toLowerCase()}-${Date.now()}`;
+              const newTenant: Tenant = {
+                id: newId,
+                name,
+                shortName,
+                industry,
+                plan: 'Starter',
+                accentColor: '#ea580c',
+                branches: [
+                  { id: `${newId}-hq`, name: `${shortName} HQ`, code: 'HQ', region: 'Gauteng', city: 'Johannesburg', isHub: true, manager: 'Branch Manager' },
+                  { id: `${newId}-b2`, name: `${shortName} Durban`, code: 'DBN', region: 'KwaZulu-Natal', city: 'Durban', manager: 'Branch Manager' },
+                ],
+                parts: [],
+                transfers: [],
+              };
+              setTenants((prev) => [...prev, newTenant]);
+              setActiveTenantId(newId);
+              setActiveTab('overview');
+              showToast(`Created 14-day trial workspace for ${name}!`);
+            }}
+          />
         )}
       </main>
 
