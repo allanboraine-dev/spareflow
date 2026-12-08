@@ -54,6 +54,7 @@ export function SpareFlowApp() {
   const [isCsvOpen, setIsCsvOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [dbConnected, setDbConnected] = useState(false);
+  const [activeWaybill, setActiveWaybill] = useState<TransferRecord | null>(null);
 
   useEffect(() => {
     fetchAllTenantsFromSupabase().then((remote) => {
@@ -201,6 +202,7 @@ export function SpareFlowApp() {
           });
         }
 
+        let dispatchedRecord: TransferRecord | null = null;
         const updatedTransfers = t.transfers.map((tr) => {
           if (tr.id !== transferId) return tr;
           const updatedTr: TransferRecord = {
@@ -209,6 +211,9 @@ export function SpareFlowApp() {
             approvedBy: nextStatus === 'approved' ? `${branchMap[tr.fromBranchId]?.manager ?? 'Hub Manager'}` : tr.approvedBy,
             waybillNumber: nextStatus === 'dispatched' ? `TCG-${Math.floor(1000000 + Math.random() * 8999999)}` : tr.waybillNumber,
           };
+          if (nextStatus === 'dispatched') {
+            dispatchedRecord = updatedTr;
+          }
           const stockUpdates =
             nextStatus === 'received'
               ? [
@@ -227,6 +232,10 @@ export function SpareFlowApp() {
           void updateTransferInSupabase(updatedTr, stockUpdates);
           return updatedTr;
         });
+
+        if (dispatchedRecord) {
+          setActiveWaybill(dispatchedRecord);
+        }
 
         return { ...t, parts: updatedParts, transfers: updatedTransfers };
       })
@@ -634,9 +643,13 @@ export function SpareFlowApp() {
                         {tr.status}
                       </span>
                       {tr.waybillNumber && (
-                        <span className="text-xs font-mono text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">
+                        <button
+                          type="button"
+                          onClick={() => setActiveWaybill(tr)}
+                          className="text-xs font-mono text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded underline-offset-2 hover:underline"
+                        >
                           Waybill: {tr.waybillNumber}
-                        </span>
+                        </button>
                       )}
                     </div>
                     <div className="font-semibold text-slate-900">
@@ -707,6 +720,70 @@ export function SpareFlowApp() {
         branches={activeTenant.branches}
         onImportParts={handleImportParts}
       />
+
+      {activeWaybill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-wider text-orange-400 font-semibold">SpareFlow Dispatch Waybill</div>
+                <div className="text-lg font-bold font-mono">{activeWaybill.waybillNumber}</div>
+              </div>
+              <button
+                onClick={() => setActiveWaybill(null)}
+                className="text-slate-400 hover:text-white text-sm font-medium"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-sm">
+              <div className="flex justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <div className="text-xs text-slate-400 uppercase">Transfer Ref</div>
+                  <div className="font-mono font-semibold text-slate-900">{activeWaybill.reference}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs text-slate-400 uppercase">Company</div>
+                  <div className="font-semibold text-slate-900">{activeTenant.name}</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div>
+                  <div className="text-[11px] text-slate-400 uppercase font-semibold">From Branch</div>
+                  <div className="font-semibold text-slate-900">{branchMap[activeWaybill.fromBranchId]?.name}</div>
+                  <div className="text-xs text-slate-500">{branchMap[activeWaybill.fromBranchId]?.city}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-400 uppercase font-semibold">To Branch</div>
+                  <div className="font-semibold text-slate-900">{branchMap[activeWaybill.toBranchId]?.name}</div>
+                  <div className="text-xs text-slate-500">{branchMap[activeWaybill.toBranchId]?.city}</div>
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-400 uppercase font-semibold mb-1">Item Details</div>
+                <div className="font-semibold text-slate-900">{activeWaybill.qty}x {activeWaybill.partName}</div>
+                <div className="text-xs font-mono text-slate-500 mt-0.5">SKU: {activeWaybill.sku} • OEM: {activeWaybill.oemNumber}</div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold"
+                >
+                  Print Waybill
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveWaybill(null)}
+                  className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
